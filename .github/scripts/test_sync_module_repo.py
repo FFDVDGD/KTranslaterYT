@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -184,15 +185,44 @@ class ReleaseSyncTest(unittest.TestCase):
 
 
 class DocumentationSyncTest(unittest.TestCase):
-    def test_mirror_distribution_readme_only_and_repeat_without_commit(self):
+    def test_render_distribution_readme_rewrites_relative_links_and_strips_repo_chrome(self):
+        sample = (
+            "# KTranslaterYT\n\n"
+            "Intro with [KISS](https://github.com/fishjar/kiss-translator).\n\n"
+            "[![Build](https://example.com/b.svg)](https://example.com/b)\n"
+            "[![License](https://example.com/l.svg)](LICENSE)\n\n"
+            "简体中文 | [English](README_EN.md)\n\n"
+            "![Preview](docs/demo.png)\n\n"
+            "- [更新日志](CHANGELOG.md)\n"
+            "- [架构](docs/ARCHITECTURE.md#hooks)\n"
+            "- [本页锚点](#faq)\n"
+        )
+        rendered = sync.render_distribution_readme(sample)
+        self.assertNotIn("example.com/b.svg", rendered)
+        self.assertNotIn("README_EN.md", rendered)
+        self.assertIn("![Preview](https://raw.githubusercontent.com/FFDVDGD/KTranslaterYT/main/docs/demo.png)", rendered)
+        self.assertIn("[更新日志](https://github.com/FFDVDGD/KTranslaterYT/blob/main/CHANGELOG.md)", rendered)
+        self.assertIn("[架构](https://github.com/FFDVDGD/KTranslaterYT/blob/main/docs/ARCHITECTURE.md#hooks)", rendered)
+        self.assertIn("[本页锚点](#faq)", rendered)
+        self.assertIn("[KISS](https://github.com/fishjar/kiss-translator)", rendered)
+
+    def test_actual_root_readme_renders_with_zero_relative_links(self):
+        root = Path(__file__).resolve().parents[2]
+        rendered = sync.render_distribution_readme((root / "README.md").read_text(encoding="utf-8"))
+        relative = re.findall(r"\]\((?!https?://|mailto:|#)([^)]+)\)", rendered)
+        self.assertEqual(relative, [])
+
+    def test_mirror_root_readme_and_repeat_without_commit(self):
         scratch = Path(__file__).resolve().parents[2] / ".amp" / "in"
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as directory:
             root = Path(directory)
             source = root / "source"
-            (source / "docs" / "lsposed").mkdir(parents=True)
-            (source / "README.md").write_text("Source-only developer navigation\n", encoding="utf-8")
-            (source / "docs" / "lsposed" / "README.md").write_text("Public module introduction\n", encoding="utf-8")
+            source.mkdir()
+            (source / "README.md").write_text(
+                "# KTranslaterYT\n\n简体中文 | [English](README_EN.md)\n\n[日志](CHANGELOG.md)\n",
+                encoding="utf-8",
+            )
             (source / "SUMMARY").write_text("Short summary\n", encoding="utf-8")
             (source / "LICENSE").write_text("License\n", encoding="utf-8")
             remote = root / "target.git"
@@ -211,12 +241,12 @@ class DocumentationSyncTest(unittest.TestCase):
                 with patch.object(sync.subprocess, "run", side_effect=local_git):
                     sync.sync_docs(source, work)
                 repository = work / "repository"
-                self.assertEqual((repository / "README.md").read_text(encoding="utf-8"),
-                                 "Public module introduction\n")
-                self.assertEqual((repository / "SUMMARY").read_text(encoding="utf-8"),
-                                 "Short summary\n")
-                self.assertEqual((repository / "LICENSE").read_text(encoding="utf-8"),
-                                 "License\n")
+                self.assertEqual(
+                    (repository / "README.md").read_text(encoding="utf-8"),
+                    "# KTranslaterYT\n\n[日志](https://github.com/FFDVDGD/KTranslaterYT/blob/main/CHANGELOG.md)\n",
+                )
+                self.assertEqual((repository / "SUMMARY").read_text(encoding="utf-8"), "Short summary\n")
+                self.assertEqual((repository / "LICENSE").read_text(encoding="utf-8"), "License\n")
                 tracked = run(["git", "-C", str(repository), "ls-files"],
                               check=True, capture_output=True, text=True).stdout.splitlines()
                 self.assertEqual(tracked, ["LICENSE", "README.md", "SUMMARY"])

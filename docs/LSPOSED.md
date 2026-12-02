@@ -1,6 +1,6 @@
-# 签名与发布维护
+# 签名与发布流程
 
-面向维护者。日常构建与测试步骤见 [CONTRIBUTING.md](../CONTRIBUTING.md)，架构说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+面向维护者。日常构建与测试见 [CONTRIBUTING.md](../CONTRIBUTING.md)，架构说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 版本与仓库
 
@@ -9,25 +9,19 @@
 | 仓库 | 内容 | Release 标签 | 标题 |
 | --- | --- | --- | --- |
 | [FFDVDGD/KTranslaterYT](https://github.com/FFDVDGD/KTranslaterYT) | 源码、文档、正式包 | `v<versionName>` | `KTranslaterYT v<versionName>` |
-| [官方分发仓库](https://github.com/Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt) | 模块介绍、正式包 | `<versionCode>-<versionName>` | `<versionName>` |
+| `Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt`（收录后） | 模块介绍、正式包 | `<versionCode>-<versionName>` | `<versionName>` |
 
 例如，`0.1.0` 的 `versionCode` 为 `1`，两处标签分别为 `v0.1.0` 和 `1-0.1.0`。两个仓库分发**同一个正式签名的 APK 和 `SHA256SUMS`**，不分别构建。
 
 ## 正式签名
 
-所有正式 Release **必须使用同一维护者正式密钥签名**，严禁发布 CI 临时调试密钥签名的 `app-debug.apk`，否则后续版本无法覆盖安装，也会破坏 libxposed API 102 覆盖安装热重载。
+所有正式 Release **必须使用同一维护者正式密钥签名**，禁止发布 CI 临时调试密钥签名的 `app-debug.apk`，否则后续版本无法覆盖安装，也会破坏 libxposed API 102 覆盖安装热重载。
 
-> 首次使用正式密钥签名发布后，请将 `apksigner verify --print-certs` 输出的证书 SHA-256 指纹回填到下方并长期核对。
+密钥和密码文件必须保存在**仓库目录之外**，不写入 Git、CI 或 Release，并单独离线备份。首次使用正式密钥签名发布后，可将 `apksigner verify --print-certs` 输出的证书 SHA-256 指纹记录于此以便后续版本核对。
 
-```text
-（待首次正式签名发布后回填正式证书 SHA-256 指纹）
-```
+### 方式一：本地签名无签名正式包（推荐）
 
-密钥和密码文件必须保存在**仓库目录之外**，不写入 Git、GitHub Actions Secrets 或 Release，并单独离线备份。
-
-### 方式一：本地签名无签名正式包（推荐，与 OneShade 一致）
-
-CI（`.github/workflows/build.yml`）每次推送均会构建并上传无签名正式包产物 `KTranslaterYT-release-unsigned-kiss-<ver>`（`app-release-unsigned.apk`）；也可以在本地执行 `./gradlew :app:assembleRelease` 生成 `app/build/outputs/apk/release/app-release-unsigned.apk`。
+CI（`.github/workflows/build.yml`）每次推送都会构建并上传无签名正式包产物 `KTranslaterYT-release-unsigned-kiss-<ver>`（`app-release-unsigned.apk`）；也可以在本地执行 `./gradlew :app:assembleRelease` 生成 `app/build/outputs/apk/release/app-release-unsigned.apk`。
 
 在 Windows PowerShell 中使用 [scripts/sign-release.ps1](../scripts/sign-release.ps1) 完成 16 KB 页对齐、v2+v3 正式签名（禁止 debuggable APK）、证书校验与 `SHA256SUMS` 生成：
 
@@ -67,7 +61,7 @@ zipalign -c -P 16 -v 4 "$APK"
 
 ### 方式二：通过 `local.properties` 或环境变量由 Gradle 直接签名
 
-也可以在项目根目录的 `local.properties`（已被 `.gitignore` 忽略）或环境变量中配置正式密钥，运行 `./gradlew :app:assembleRelease` 直接输出已签名的 `app/build/outputs/apk/release/app-release.apk`：
+也可以在项目根目录的 `local.properties`（已被 `.gitignore` 忽略）或环境变量（`ANDROID_STORE_FILE`、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`）中配置正式密钥，运行 `./gradlew :app:assembleRelease` 直接输出已签名的 `app/build/outputs/apk/release/app-release.apk`：
 
 ```properties
 androidStoreFile=/私有目录/ktranslateryt-release.p12
@@ -76,7 +70,7 @@ androidKeyAlias=ktranslateryt
 androidKeyPassword=你的密钥密码
 ```
 
-对应环境变量名：`ANDROID_STORE_FILE`、`ANDROID_STORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。`debug` 变体始终保留标准调试签名，不会误用正式密钥签出 `debuggable=true` 的调试包。发布前仍需重命名为 `KTranslaterYT-v<versionName>.apk` 并生成 `SHA256SUMS`。
+`debug` 变体始终保留标准调试签名，不会误用正式密钥签出 `debuggable=true` 的调试包。发布前仍需重命名为 `KTranslaterYT-v<versionName>.apk` 并生成 `SHA256SUMS`。
 
 ## 发布检查
 
@@ -103,26 +97,16 @@ gh release edit "v$version" --repo FFDVDGD/KTranslaterYT --draft=false --latest
 
 ## 官方分发仓库同步
 
-[同步工作流](../.github/workflows/sync-module-repo.yml)在以下事件自动运行：
+[同步工作流](../.github/workflows/sync-module-repo.yml)以根目录 [README.md](../README.md)、[SUMMARY](../SUMMARY) 和 [LICENSE](../LICENSE) 为单一数据源，只同步说明与发行包，不镜像源码：
 
-- `main` 的 `docs/lsposed/README.md`、`SUMMARY`、`LICENSE` 或同步脚本更新：同步说明文件。
-- 源码 Release 发布或编辑（非草稿）：校验版本、签名产物命名与 `SHA256SUMS` 后，同步原始 APK、`SHA256SUMS` 和版本说明。
+- 同步 `README.md` 时，[sync_module_repo.py](../.github/scripts/sync_module_repo.py) 会自动移除纯 GitHub 徽章与语言切换行，并将所有站内相对链接转换为 `https://github.com/FFDVDGD/KTranslaterYT/blob/main/...` 绝对地址，无需维护第二份重复 README。
+- 同步 Release 时，脚本从**对应源码标签**的 `app/build.gradle.kts` 读取版本生成 `<versionCode>-<versionName>`，校验 `SHA256SUMS`，拦截 `-debug.apk` / `-unsigned.apk`，并拒绝覆盖同标签下已发布但哈希不同的附件。
 
-分发标签从**对应源码标签**的 `app/build.gradle.kts` 读取版本生成，不使用当前 `main` 分支的版本。脚本会拒绝同步 `-debug.apk` / `-unsigned.apk`，拒绝覆盖同标签下已发布但哈希不同的附件，且重复运行不产生多余提交或改动。
-
-首次启用需完成以下步骤：
+首次启用步骤：
 
 1. 在 [Xposed-Modules-Repo/submission](https://github.com/Xposed-Modules-Repo/submission/issues/new) 提交标题为 `[submission] io.github.ffdvdgd.ktranslateryt` 的申请，等待官方机器人创建 `Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt` 并授予写权限。
-2. 在 [FFDVDGD/KTranslaterYT Actions Secrets](https://github.com/FFDVDGD/KTranslaterYT/settings/secrets/actions) 添加 `MODULE_REPO_TOKEN`：使用对官方分发仓库具备写权限的专用 **classic PAT**，仅勾选 `public_repo`，设置有效期并在到期前轮换（GitHub 内置 `GITHUB_TOKEN` 无法跨仓库写入）。
-3. 在 `Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt` 网页端设置仓库 About：
+2. 在 [Actions Secrets](https://github.com/FFDVDGD/KTranslaterYT/settings/secrets/actions) 添加 `MODULE_REPO_TOKEN`（专用 classic PAT，仅勾选 `public_repo`，设置有效期并在到期前轮换）。
+3. 在 `Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt` 网页端设置 About：
    - **Description**：`KTranslaterYT`
    - **Website**：`https://github.com/FFDVDGD/KTranslaterYT`
-4. 在源码仓库 Actions 中手动触发一次「同步 LSPosed 官方目录」（`release_tag=latest`）验证首次同步。
-
-只同步以下文件，不镜像源码：
-
-| 分发仓库文件 | 来源 |
-| --- | --- |
-| `README.md` | [docs/lsposed/README.md](lsposed/README.md)（所有外链均为绝对 URL） |
-| `SUMMARY` | 源码仓库根目录 [SUMMARY](../SUMMARY) |
-| `LICENSE` | 源码仓库根目录 [LICENSE](../LICENSE) |
+4. 在 Actions 中手动触发一次「同步 LSPosed 官方目录」（`release_tag=latest`）验证首次同步。

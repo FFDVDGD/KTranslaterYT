@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - docs/lsposed/README.md
+      - README.md
       - SUMMARY
       - LICENSE
       - .github/scripts/*.py
@@ -43,8 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MODULE_REPO_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
+            if [ "$EVENT_NAME" = "push" ]; then
+              echo '::warning::尚未配置 MODULE_REPO_TOKEN，跳过本次 push 文档同步（正式收录后配置 Secret 即可自动启用）。'
+              exit 0
+            fi
             echo '::error::请先在源码仓库的 Actions Secrets 中设置 MODULE_REPO_TOKEN。'
             exit 1
           fi

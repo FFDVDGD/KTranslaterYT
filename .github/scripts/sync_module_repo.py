@@ -17,8 +17,38 @@ SOURCE = "FFDVDGD/KTranslaterYT"
 TARGET = "Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt"
 PACKAGE = "io.github.ffdvdgd.ktranslateryt"
 GRADLE_PATH = "app/build.gradle.kts"
-DOCS = {"README.md": "docs/lsposed/README.md", "SUMMARY": "SUMMARY", "LICENSE": "LICENSE"}
+DOCS = ("README.md", "SUMMARY", "LICENSE")
 GIT_AUTH = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+
+_REPO_BLOB_BASE = f"https://github.com/{SOURCE}/blob/main/"
+_REPO_RAW_BASE = f"https://raw.githubusercontent.com/{SOURCE}/main/"
+_BADGE_LINE = re.compile(r"^\s*\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)\s*$")
+_LANG_SWITCHER_LINE = re.compile(r"^\s*(?:简体中文\s*\|\s*\[English\]\([^)]*\)|\[简体中文\]\([^)]*\)\s*\|\s*English)\s*$")
+_MARKDOWN_LINK = re.compile(r"(!?)\[([^\]]+)\]\(([^)\s]+)\)")
+
+
+def render_distribution_readme(content):
+    """Transform the single root README.md for the LSPosed directory repo.
+
+    Strips GitHub-only badge/language-switcher lines and rewrites relative
+    links/images into absolute GitHub URLs so there is only one README to maintain.
+    """
+    lines = [
+        line for line in content.splitlines()
+        if not _BADGE_LINE.match(line) and not _LANG_SWITCHER_LINE.match(line)
+    ]
+    text = "\n".join(lines).strip() + "\n"
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    def rewrite(match):
+        bang, label, target = match.groups()
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            return match.group(0)
+        clean = target.lstrip("./")
+        base = _REPO_RAW_BASE if bang else _REPO_BLOB_BASE
+        return f"{bang}[{label}]({base}{clean})"
+
+    return _MARKDOWN_LINK.sub(rewrite, text)
 
 
 def api(path, method="GET", data=None, missing_ok=False):
@@ -38,8 +68,12 @@ def sync_docs(root, work):
     repository = work / "repository"
     subprocess.run(["git", *GIT_AUTH, "clone", "--depth=1",
                     f"https://github.com/{TARGET}.git", str(repository)], check=True)
-    for name, source in DOCS.items():
-        shutil.copyfile(root / source, repository / name)
+    for name in DOCS:
+        if name == "README.md":
+            rendered = render_distribution_readme((root / name).read_text(encoding="utf-8"))
+            (repository / name).write_text(rendered, encoding="utf-8", newline="\n")
+        else:
+            shutil.copyfile(root / name, repository / name)
     git = ["git", "-C", str(repository)]
     subprocess.run([*git, "add", "--", *DOCS], check=True)
     changes = subprocess.run([*git, "diff", "--cached", "--quiet"], check=False)

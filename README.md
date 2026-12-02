@@ -1,6 +1,6 @@
 # KTranslaterYT
 
-**在 Android 版 YouTube 中使用 KISS Translator 翻译字幕，保留原生字幕体验。**
+在官方 Android 版 YouTube 中使用 [KISS Translator](https://github.com/fishjar/kiss-translator) 翻译字幕，并通过 YouTube 原生字幕直接显示双语译文。
 
 [![Build](https://github.com/FFDVDGD/KTranslaterYT/actions/workflows/build.yml/badge.svg)](https://github.com/FFDVDGD/KTranslaterYT/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/FFDVDGD/KTranslaterYT)](https://github.com/FFDVDGD/KTranslaterYT/releases/latest)
@@ -8,49 +8,51 @@
 
 简体中文 | [English](README_EN.md)
 
-KTranslaterYT 是适用于官方 Android 版 YouTube 的 LSPosed 模块，将 [KISS Translator](https://github.com/fishjar/kiss-translator) 的字幕翻译、字幕列表、视频总结和设置界面集成到 YouTube 中，并通过 YouTube 原生字幕直接显示译文。
+## 主要功能
 
-## 功能
-
-- **原生字幕显示双语译文**：保留 YouTube 原生字幕的字体、阴影、缩放、全屏和画中画体验，切换字幕时不闪现未翻译的原文。
-- **完整 KISS Translator 功能**：支持 KISS Translator 的全部翻译服务、术语表、自定义规则和翻译缓存；设置页自动跟随 YouTube 深浅主题，修改后立即生效，不丢失当前视频的译文。
-- **播放器快捷菜单与字幕列表**：在播放器右上角 CC 按钮旁增加翻译图标（同时支持 Shorts），可快速开关翻译、查看并点击跳转双语字幕列表，按需使用 AI 上下文增强和视频总结。
-- **升级热重载**：在支持 Xposed API 102 的框架中，后续覆盖安装新版本可自动生效并保留当前播放与字幕状态，无需重启 YouTube。
+- **原生字幕显示**：译文直接渲染在 YouTube 原生字幕上，保留原有字体、大小、颜色、阴影、全屏与画中画体验，切句时不闪现未翻译的原文。
+- **完整 KISS Translator 体验**：支持免费翻译接口开箱即用，也支持在设置中切换大模型/第三方 API、配置术语表、自定义规则、仅显示译文与翻译缓存；设置页自动跟随 YouTube 深浅主题，修改后立即生效。
+- **播放器快捷菜单与字幕列表**：在播放器右上角 CC 按钮旁增加翻译图标（同样支持 Shorts），可快速开关翻译，并展开可点击跳转进度的双语字幕列表。
+- **AI 上下文增强与视频总结**：可选开启上下文增强提升译文准确度，或在字幕列表的「视频总结」标签页一键总结当前视频。
+- **无缝覆盖升级**：在支持模块热重载的框架（Xposed API 102+）中，后续更新模块后无需重启 YouTube，自动保留当前播放与字幕状态。
 
 ## 使用要求
 
-- Android 9.0 及以上，已 Root。
-- 安装支持 **Xposed API 101 及以上**的 LSPosed 等框架（**API 102 及以上**自动启用更新热重载）。
-- 官方 Android 版 YouTube（`com.google.android.youtube`），不锁定具体版本，但新版本仍可能需要适配。
-- 较新版本的 Android System WebView。
+- **系统**：Android 9.0 及以上，已 Root
+- **框架**：支持 Xposed API 101 及以上的 LSPosed / Vector 等框架
+- **应用**：官方 Android 版 YouTube（`com.google.android.youtube`）及较新版本的 Android System WebView
 
-## 下载与安装
+## 安装与使用
 
-1. 从[官方分发仓库](https://github.com/Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt/releases/latest)或[源码仓库](https://github.com/FFDVDGD/KTranslaterYT/releases/latest)下载并安装 APK。
-2. 在 LSPosed 中启用 **KTranslaterYT**，确认作用域中的 **YouTube** 已启用。
-3. 重启 YouTube。首次加载后，支持 API 102 的框架在后续覆盖安装更新时会自动热重载。
-4. 打开 YouTube **设置**，点击顶部的 **KISS Translator** 配置翻译服务、目标语言和字幕偏好。
-5. 播放带字幕的视频，点击播放器右上角 CC 旁的翻译图标即可开关翻译、查看双语字幕列表或生成视频总结。
+1. 前往 [Releases](https://github.com/FFDVDGD/KTranslaterYT/releases/latest) 下载并安装 APK。
+2. 在 LSPosed 管理器中启用 **KTranslaterYT**，确认作用域仅勾选 **YouTube**。
+   - 若此前使用过 `PolyglotYT`，请先取消 `PolyglotYT` 的 YouTube 作用域，避免字幕冲突。
+3. 首次启用后重启一次 YouTube。
+4. **配置翻译**：打开 YouTube **设置**，点击最顶部的 **KISS Translator**，选择目标语言、翻译服务及双语显示方式（字幕字体、字号和配色直接沿用 YouTube 原生字幕设置）。
+5. **观看视频**：播放带 CC 字幕的视频，点击播放器右上角 CC 旁的翻译图标，即可开关翻译、查看并点击跳转双语字幕列表。
+6. **AI 增强与视频总结（可选）**：在 **KISS Translator 设置 → 字幕** 中配置「视频总结」服务或开启「AI 上下文增强」，随后在播放器翻译菜单或字幕列表的「视频总结」页签使用。
 
-模块没有桌面图标，不需要额外授予悬浮窗、通知或录音权限。
+> 模块没有桌面图标，不需要授予悬浮窗、通知或麦克风权限。
 
-**从 PolyglotYT 切换：** 请先在 LSPosed 中取消 `PolyglotYT` 的 YouTube 作用域，避免字幕功能冲突。
+## 隐私说明
 
-## 注意事项
+- 仅将待翻译字幕发送到你在 KISS Translator 中配置的翻译服务，请求不携带你的 YouTube 登录 Cookie。
+- 仅在你主动启用「AI 上下文增强」或「视频总结」时，按需无 Cookie 读取当前视频公开页面的标题和简介；读取失败会自动回退为仅使用字幕内容。
+- 模块依赖视频本身提供的 CC 字幕（含自动生成字幕），不会录音，也不会对无字幕视频进行语音听写。
 
-- **隐私说明**：模块仅在翻译时向你配置的翻译服务发送字幕文本，不会携带你的 YouTube 登录凭据。仅在主动启用“AI 上下文增强”或“视频总结”时，按需读取当前视频公开页面的标题和简介；不录音，也不对无字幕视频做语音识别。
-- **常见问题**：若提示需要更新 WebView，请先升级系统中的 Android System WebView；若 YouTube 更新后提示 Hook 安装失败，请附版本号和日志反馈。
-- **签名说明**：官方发布包均使用同一维护者密钥签名；自行从源码编译的 APK 或调试包签名不同，不能直接覆盖安装官方包。
+## 常见问题
 
-## 反馈与文档
+- **没有出现翻译或字幕列表为空**：请确认当前视频本身包含 CC 字幕，且已在播放器翻译菜单中开启翻译。
+- **提示需要更新 Android System WebView**：请先在应用商店或系统更新中升级 Android System WebView。
+- **YouTube 更新后功能失效或弹出安装失败提示**：请前往 [Issues](https://github.com/FFDVDGD/KTranslaterYT/issues) 反馈，并附上 Android 版本、框架及 API 版本、YouTube 版本号、WebView 版本号和脱敏后的 LSPosed 日志。
 
-通过 [Issues](https://github.com/FFDVDGD/KTranslaterYT/issues) 反馈问题，请附设备型号、Android 版本、Xposed 框架及 API 版本、YouTube 版本号、WebView 版本号和脱敏后的 LSPosed 日志。
+## 文档与开发
 
-- [更新记录](CHANGELOG.md)
+- [更新日志](CHANGELOG.md)
 - [开发与构建指南](CONTRIBUTING.md)
 - [架构说明](docs/ARCHITECTURE.md)
-- [签名与发布维护](docs/LSPOSED.md)
+- [签名与发布流程](docs/LSPOSED.md)
 
 ## 致谢与许可
 
-基于 [PolyglotYT](https://github.com/Dr-TSNG/PolyglotYT) 与 [KISS Translator](https://github.com/fishjar/kiss-translator) 构建，采用 [GNU General Public License v3.0](LICENSE)。
+基于 [PolyglotYT](https://github.com/Dr-TSNG/PolyglotYT) 与 [KISS Translator](https://github.com/fishjar/kiss-translator) 构建，采用 [GNU General Public License v3.0](LICENSE) 开源许可协议发布。

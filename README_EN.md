@@ -1,6 +1,6 @@
 # KTranslaterYT
 
-**Use KISS Translator inside Android YouTube while keeping native subtitle rendering.**
+Translate captions inside the official Android YouTube app with [KISS Translator](https://github.com/fishjar/kiss-translator), rendered natively through YouTube's own subtitle view.
 
 [![Build](https://github.com/FFDVDGD/KTranslaterYT/actions/workflows/build.yml/badge.svg)](https://github.com/FFDVDGD/KTranslaterYT/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/FFDVDGD/KTranslaterYT)](https://github.com/FFDVDGD/KTranslaterYT/releases/latest)
@@ -8,48 +8,50 @@
 
 [简体中文](README.md) | English
 
-KTranslaterYT is an LSPosed module for the official Android YouTube app. It integrates [KISS Translator](https://github.com/fishjar/kiss-translator)—including its translation engines, interactive bilingual transcript, AI video summary, and settings—directly into YouTube and renders translated captions through YouTube's native subtitle view.
-
 ## Features
 
-- **Native bilingual subtitles**: Preserves YouTube's native caption styling, scaling, fullscreen, and Picture-in-Picture experience without flashing untranslated captions first.
-- **Full KISS Translator experience**: Supports all KISS Translator services, glossaries, custom rules, and translation caches. Settings follow YouTube's light/dark theme and apply immediately without losing current video translations.
-- **Player menu and transcript**: Adds a translate button next to CC in the player (including Shorts) to toggle translation, browse and tap to seek in the bilingual transcript, and optionally run AI context enhancement or video summary.
-- **Seamless update hot reload**: On frameworks supporting Xposed API 102+, installing a module update automatically reloads hooks and preserves the current video and subtitles without restarting YouTube.
+- **Native subtitle rendering**: Translated captions appear directly in YouTube's native caption view, keeping your font, size, color, shadow, fullscreen, and Picture-in-Picture experience without flashing untranslated text first.
+- **Full KISS Translator integration**: Works out of the box with built-in free translators, or switch to LLM/third-party APIs, glossaries, custom rules, translated-only mode, and caching. Settings match YouTube's light/dark theme and take effect immediately.
+- **Player menu & interactive transcript**: Adds a translate icon next to CC in the player (including Shorts) to toggle translation and open a tap-to-seek bilingual transcript.
+- **AI context & video summary**: Optionally enable AI context enhancement for better translations, or generate a one-tap video summary from the transcript sheet.
+- **Seamless updates**: On frameworks supporting module hot reload (Xposed API 102+), installing updates applies in place without restarting YouTube or losing the current video's captions.
 
 ## Requirements
 
-- Android 9.0+ with root access.
-- An Xposed framework supporting **Xposed API 101+** (such as LSPosed; **API 102+** enables update hot reload).
-- Official Android YouTube (`com.google.android.youtube`). Not locked to a single app version, though major YouTube updates may still require adaptation.
-- Up-to-date Android System WebView.
+- **OS**: Android 9.0+ with root access
+- **Framework**: LSPosed / Vector or another framework supporting Xposed API 101+
+- **Apps**: Official Android YouTube (`com.google.android.youtube`) and an up-to-date Android System WebView
 
-## Download & Setup
+## Installation & Usage
 
-1. Download and install the APK from the [official module repository](https://github.com/Xposed-Modules-Repo/io.github.ffdvdgd.ktranslateryt/releases/latest) or [GitHub Releases](https://github.com/FFDVDGD/KTranslaterYT/releases/latest).
-2. Enable **KTranslaterYT** in LSPosed and make sure **YouTube** is checked in its scope.
-3. Restart YouTube. Once loaded, future updates hot-reload automatically on API 102+ frameworks.
-4. Open YouTube **Settings** and tap **KISS Translator** at the top to configure your translation service, target language, and subtitle preferences.
-5. While watching a captioned video, tap the translate icon next to CC to toggle translation, open the bilingual transcript, or summarize the video.
+1. Download and install the APK from [Releases](https://github.com/FFDVDGD/KTranslaterYT/releases/latest).
+2. Enable **KTranslaterYT** in LSPosed Manager and make sure **YouTube** is checked in its scope.
+   - If you previously used `PolyglotYT`, uncheck YouTube in `PolyglotYT`'s scope first to avoid conflicts.
+3. Restart YouTube once after initial activation.
+4. **Configure translation**: Open YouTube **Settings** and tap **KISS Translator** at the top to pick your target language, translation service, and bilingual layout (caption font, size, and colors follow YouTube's native caption settings).
+5. **Watch**: Play any video with CC captions and tap the translate icon next to CC to toggle translation or browse the tap-to-seek bilingual transcript.
+6. **AI context & summary (optional)**: Configure video summary or enable AI context enhancement under **KISS Translator Settings → Subtitle**, then access them from the player menu or the **Summary** tab.
 
-The module has no launcher icon and requires no overlay, notification, or microphone permissions.
+> No launcher icon is added, and no overlay, notification, or microphone permissions are required.
 
-**Migrating from PolyglotYT:** Disable YouTube in `PolyglotYT`'s LSPosed scope first to avoid subtitle conflicts.
+## Privacy
 
-## Notes
+- Only subtitle text is sent to the translation service you configure in KISS Translator; YouTube login cookies are never attached.
+- Only when you opt into AI context enhancement or video summary are the public video title and description fetched on demand without cookies (falling back to captions only if unavailable).
+- The module translates existing YouTube CC captions (including auto-generated captions). It never records audio or transcribes uncaptioned videos.
 
-- **Privacy**: Subtitle text is sent only to the translation service you configure, without attaching your YouTube login cookies. When you opt into AI context enhancement or video summary, only the public video title and description are fetched on demand. No audio is recorded and videos without captions are not transcribed.
-- **Troubleshooting**: If prompted to update WebView, update Android System WebView first. If you see a hook installation failure toast after a YouTube update, please report it with your YouTube version and sanitized logs.
-- **Signing**: Official releases are signed with the same maintainer key. Self-built or debug APKs use a different signature and cannot be installed over official builds.
+## Troubleshooting
 
-## Feedback & Documentation
+- **No translation or empty transcript**: Confirm the video has CC captions available and translation is toggled on in the player menu.
+- **Prompted to update Android System WebView**: Update Android System WebView via your app store or system updates.
+- **Broken after a YouTube update or hook failure toast**: Open an issue on [GitHub Issues](https://github.com/FFDVDGD/KTranslaterYT/issues) with your Android version, Xposed framework & API version, YouTube version, WebView version, and sanitized LSPosed logs.
 
-Report issues on [GitHub Issues](https://github.com/FFDVDGD/KTranslaterYT/issues) with your device model, Android version, Xposed framework & API version, YouTube version, WebView version, and sanitized LSPosed logs.
+## Documentation & Development
 
 - [Changelog](CHANGELOG.md)
 - [Building & Contributing](CONTRIBUTING.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Signing & Release Maintenance](docs/LSPOSED.md)
+- [Signing & Release Process](docs/LSPOSED.md)
 
 ## Credits & License
 
