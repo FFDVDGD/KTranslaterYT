@@ -49,7 +49,7 @@
 
 - **JDK**: 17+ (JDK 21 recommended, matching CI)
 - **Node.js**: 22 / 24+ (with `npx` / `pnpm`)
-- **Android SDK**: `platforms;android-37` and matching Build Tools, configured via `ANDROID_HOME` or `local.properties` (`sdk.dir=...`)
+- **Android SDK**: `platforms;android-37.0` and matching Build Tools, configured via `ANDROID_HOME` or `local.properties` (`sdk.dir=...`)
 
 ### Commands
 

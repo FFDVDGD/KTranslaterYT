@@ -6,7 +6,7 @@
 
 - **JDK**: 17+（推荐 JDK 21）
 - **Node.js**: 22 / 24+
-- **Android SDK**: `platforms;android-37`
+- **Android SDK**: `platforms;android-37.0`
 
 ### 加速本地迭代（复用 KISS Translator 源码）
 

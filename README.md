@@ -49,7 +49,7 @@
 
 - **JDK**：17 及以上（推荐使用 JDK 21，与 CI 一致）
 - **Node.js**：22 / 24 及以上（含 `npx` / `pnpm`）
-- **Android SDK**：需安装 `platforms;android-37` 及对应 Build Tools，并配置 `ANDROID_HOME` 或在根目录创建 `local.properties`（`sdk.dir=...`）
+- **Android SDK**：需安装 `platforms;android-37.0` 及对应 Build Tools，并配置 `ANDROID_HOME` 或在根目录创建 `local.properties`（`sdk.dir=...`）
 
 ### 常用构建命令
 
