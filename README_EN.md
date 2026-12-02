@@ -63,23 +63,31 @@
 # Build using a local kiss-translator checkout (offline / fast iteration)
 KISS_SOURCE=/path/to/kiss-translator ./gradlew :app:assembleDebug
 
-# Verify Release R8 minification
-./gradlew :app:minifyReleaseWithR8
+# Build unsigned Release APK (R8 minification & resource shrinking)
+./gradlew :app:assembleRelease
 
 # Run KISS AST patch and runtime shim tests
 node --test kiss/patches.test.mjs
+
+# Run LSPosed module repository sync tests
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
 ### Release Signing
 
-Add the following properties to `local.properties` (gitignored) and run `./gradlew :app:assembleRelease`:
+Official releases must be signed with a persistent release keystore kept **outside the repository** (never publish debug-signed APKs, as signature changes break in-place upgrades and API 102 hot reload). Two workflows are supported:
+
+1. **Recommended**: Build an unsigned Release APK with `./gradlew :app:assembleRelease` (or download the CI `KTranslaterYT-release-unsigned-*` artifact) and sign/verify/hash it with [scripts/sign-release.ps1](scripts/sign-release.ps1).
+2. **Gradle signing**: Configure `local.properties` (gitignored) or environment variables (`ANDROID_STORE_FILE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) and run `./gradlew :app:assembleRelease`:
 
 ```properties
-androidStoreFile=/path/to/release.keystore
+androidStoreFile=/path/to/ktranslateryt-release.p12
 androidStorePassword=your_store_password
-androidKeyAlias=your_key_alias
+androidKeyAlias=ktranslateryt
 androidKeyPassword=your_key_password
 ```
+
+See [docs/LSPOSED.md](docs/LSPOSED.md) for the full signing, release checklist, and `Xposed-Modules-Repo` mirroring workflow.
 
 ---
 
@@ -92,6 +100,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a detailed breakdown of the
 ## Contributing & Changelog
 
 - Developer guide & PR guidelines: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Release signing & LSPosed repo sync: [docs/LSPOSED.md](docs/LSPOSED.md)
 - Release history: [CHANGELOG.md](CHANGELOG.md)
 
 ---

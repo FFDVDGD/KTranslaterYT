@@ -25,8 +25,11 @@ export KISS_SOURCE=/path/to/kiss-translator
 # 1. 验证全部 9 个 KISS AST 补丁与 browser.js 运行时垫片
 node --test kiss/patches.test.mjs
 
-# 2. 构建 Debug APK 并校验 Release R8 混淆规则
-./gradlew :app:assembleDebug :app:minifyReleaseWithR8
+# 2. 验证 LSPosed 官方目录同步规则
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+
+# 3. 构建 Debug APK 与无签名 Release APK（含 R8 混淆与资源裁剪）
+./gradlew :app:assembleDebug :app:assembleRelease
 ```
 
 ## 使用 API 102 热重载进行真机调试

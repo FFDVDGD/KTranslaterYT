@@ -26,10 +26,12 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0'
-      - name: Build Debug APK & verify Release R8
-        run: bash gradlew :app:assembleDebug :app:minifyReleaseWithR8
+      - name: Build Debug & Unsigned Release APKs
+        run: bash gradlew :app:assembleDebug :app:assembleRelease --console=plain
       - name: Verify KISS AST patches and runtime shim
         run: node --test kiss/patches.test.mjs
+      - name: Verify LSPosed module repo sync rules
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
       - id: kiss
         run: echo "version=$(cat app/build/generated/kissAssets/kiss/version.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -37,3 +39,10 @@ jobs:
           name: KTranslaterYT-debug-kiss-${{ steps.kiss.outputs.version }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KTranslaterYT-release-unsigned-kiss-${{ steps.kiss.outputs.version }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14

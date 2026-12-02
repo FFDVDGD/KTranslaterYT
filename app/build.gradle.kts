@@ -11,10 +11,23 @@ val localProperties = Properties().apply {
         ?.use { load(it) }
 }
 
-fun localProperty(name: String): String? =
-    localProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+fun signingProperty(propName: String, envName: String): String? =
+    localProperties.getProperty(propName)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envName)?.takeIf { it.isNotBlank() }
 
-val hasSigningConfig = localProperty("androidStoreFile") != null
+val releaseStoreFile = signingProperty("androidStoreFile", "ANDROID_STORE_FILE")
+val releaseStorePassword = signingProperty("androidStorePassword", "ANDROID_STORE_PASSWORD")
+val releaseKeyAlias = signingProperty("androidKeyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingProperty("androidKeyPassword", "ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null
+
+if (hasReleaseSigning) {
+    val store = file(releaseStoreFile!!)
+    require(store.isFile) { "Release keystore not found: ${store.absolutePath}" }
+    require(!releaseStorePassword.isNullOrBlank()) { "Missing androidStorePassword / ANDROID_STORE_PASSWORD" }
+    require(!releaseKeyAlias.isNullOrBlank()) { "Missing androidKeyAlias / ANDROID_KEY_ALIAS" }
+    require(!releaseKeyPassword.isNullOrBlank()) { "Missing androidKeyPassword / ANDROID_KEY_PASSWORD" }
+}
 
 val kissLatest = providers.gradleProperty("kissLatest").map(String::toBoolean).orElse(false)
 val buildKissAssets = tasks.register<Exec>("buildKissAssets") {
@@ -47,24 +60,30 @@ android {
         buildConfig = true
     }
 
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     signingConfigs {
-        if (hasSigningConfig) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(localProperty("androidStoreFile")!!)
-                storePassword = localProperty("androidStorePassword")
-                keyAlias = localProperty("androidKeyAlias")
-                keyPassword = localProperty("androidKeyPassword")
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
 
     buildTypes {
-        if (hasSigningConfig) {
-            all {
+        release {
+            if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-        }
-        release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

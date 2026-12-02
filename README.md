@@ -63,25 +63,33 @@
 # 使用本地已有的 kiss-translator 源码目录（离线 / 快速本地迭代）
 KISS_SOURCE=/path/to/kiss-translator ./gradlew :app:assembleDebug
 
-# 校验 Release R8 混淆构建
-./gradlew :app:minifyReleaseWithR8
+# 构建无签名 Release APK（含 R8 混淆与资源裁剪）
+./gradlew :app:assembleRelease
 
 # 运行 KISS AST 补丁与 WebView 运行时垫片单元测试
 node --test kiss/patches.test.mjs
+
+# 运行 LSPosed 官方目录同步规则单元测试
+python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
 > Windows PowerShell 下请使用 `.\gradlew.bat`，并用 `$env:KISS_SOURCE="..."` 指定本地路径。
 
 ### Release 签名配置
 
-在项目根目录的 `local.properties`（已被 `.gitignore` 忽略）中配置以下属性后，执行 `./gradlew :app:assembleRelease` 即可输出签名包：
+正式发布必须使用保存于**仓库之外**的持久正式密钥签名（禁止发布 CI 调试包，以保证后续覆盖安装与 API 102 热重载兼容），支持两种方式：
+
+1. **推荐**：先执行 `./gradlew :app:assembleRelease`（或下载 CI 构建的 `KTranslaterYT-release-unsigned-*` 产物），再用 [scripts/sign-release.ps1](scripts/sign-release.ps1) 完成 16 KB 页对齐、v2+v3 签名与 `SHA256SUMS` 生成；
+2. **Gradle 直接签名**：在根目录 `local.properties`（已被 `.gitignore` 忽略）或环境变量（`ANDROID_STORE_FILE` 等）中配置以下属性后执行 `./gradlew :app:assembleRelease`：
 
 ```properties
-androidStoreFile=/path/to/release.keystore
+androidStoreFile=/path/to/ktranslateryt-release.p12
 androidStorePassword=your_store_password
-androidKeyAlias=your_key_alias
+androidKeyAlias=ktranslateryt
 androidKeyPassword=your_key_password
 ```
+
+完整签名、发布检查清单及 LSPosed 官方目录同步配置见 [docs/LSPOSED.md](docs/LSPOSED.md)。
 
 ---
 
@@ -115,6 +123,7 @@ flowchart TD
 ## 贡献与更新日志
 
 - 开发指南与提交流程：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 签名与 LSPosed 发布维护：[docs/LSPOSED.md](docs/LSPOSED.md)
 - 版本更新记录：[CHANGELOG.md](CHANGELOG.md)
 
 ---

@@ -12,5 +12,11 @@ local.properties
 *.aab
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+SHA256SUMS
+dist/
 .DS_Store
 Thumbs.db
