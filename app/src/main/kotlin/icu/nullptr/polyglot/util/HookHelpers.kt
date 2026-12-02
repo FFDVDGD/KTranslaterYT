@@ -53,12 +53,56 @@ fun Any.getLongFieldOrNull(fieldName: String): Long? =
 fun Any.getCharSequenceFieldOrNull(fieldName: String): CharSequence? =
     getFieldValueOrNull(fieldName) as? CharSequence
 
+private val hotReloadHookLock = Any()
+private val pendingOldHooks = ArrayList<XposedInterface.HookHandle>()
+
+fun beginHotReloadHooks(oldHandles: List<XposedInterface.HookHandle>) {
+    synchronized(hotReloadHookLock) {
+        pendingOldHooks.clear()
+        pendingOldHooks.addAll(oldHandles)
+    }
+}
+
+fun finishHotReloadHooks(): Int {
+    val unused: List<XposedInterface.HookHandle>
+    synchronized(hotReloadHookLock) {
+        unused = ArrayList(pendingOldHooks)
+        pendingOldHooks.clear()
+    }
+    var unhooked = 0
+    for (handle in unused) {
+        runCatching {
+            handle.unhook()
+            unhooked++
+        }
+    }
+    return unhooked
+}
+
 fun hook(
     executable: Executable,
+    id: String? = null,
     hooker: XposedInterface.Hooker,
-): XposedInterface.HookHandle =
-    module.hook(executable)
-        .intercept(hooker)
+): XposedInterface.HookHandle {
+    val reusable = synchronized(hotReloadHookLock) {
+        val index = pendingOldHooks.indexOfFirst { old ->
+            (id != null && runCatching { old.id == id }.getOrDefault(false)) ||
+                old.executable == executable
+        }
+        if (index >= 0) pendingOldHooks.removeAt(index) else null
+    }
+    if (reusable != null && module.apiVersion >= XposedInterface.API_102) {
+        runCatching { return reusable.replaceHook(hooker) }
+        runCatching { reusable.unhook() }
+    } else if (reusable != null) {
+        runCatching { reusable.unhook() }
+    }
+    val builder = module.hook(executable)
+    if (id != null && module.apiVersion >= XposedInterface.API_102) {
+        builder.setId(id)
+    }
+    return builder.intercept(hooker)
+}
 
 fun hookBefore(
     executable: Executable,

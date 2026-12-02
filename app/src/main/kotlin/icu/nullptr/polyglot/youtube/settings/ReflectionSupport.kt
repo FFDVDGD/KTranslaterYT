@@ -40,16 +40,3 @@ internal fun Class<*>.methodsInHierarchy(): Sequence<Method> = sequence {
 
 internal fun Method.shortName(): String =
     "${declaringClass.name}#$name(${parameterTypes.joinToString { it.simpleName }})"
-
-internal fun defaultReturnValue(type: Class<*>): Any? =
-    when (type) {
-        java.lang.Boolean.TYPE -> false
-        java.lang.Byte.TYPE -> 0.toByte()
-        java.lang.Character.TYPE -> 0.toChar()
-        java.lang.Short.TYPE -> 0.toShort()
-        java.lang.Integer.TYPE -> 0
-        java.lang.Long.TYPE -> 0L
-        java.lang.Float.TYPE -> 0f
-        java.lang.Double.TYPE -> 0.0
-        else -> null
-    }

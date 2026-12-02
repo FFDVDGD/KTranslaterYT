@@ -8,21 +8,18 @@ import icu.nullptr.polyglot.util.logW
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.lang.reflect.Proxy
 import java.util.WeakHashMap
 
 internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
     private val preferenceOrderFields = WeakHashMap<Class<*>, Field>()
     private val preferenceLayoutFields = WeakHashMap<Class<*>, Field>()
     private val preferenceIconSetters = WeakHashMap<Class<*>, Method>()
-    private val switchCheckedSetters = WeakHashMap<Class<*>, Method>()
 
     fun classesFor(classLoader: ClassLoader): HostPreferenceClasses =
         HostPreferenceClasses(
             classLoader = classLoader,
             preference = Class.forName(PREFERENCE_CLASS_NAME, false, classLoader),
             preferenceGroup = Class.forName(PREFERENCE_GROUP_CLASS_NAME, false, classLoader),
-            switchPreference = Class.forName(SWITCH_PREFERENCE_CLASS_NAME, false, classLoader),
         )
 
     fun createPreference(
@@ -44,48 +41,11 @@ internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
             }
         }
 
-    fun createSwitchPreference(
-        context: Context,
-        classes: HostPreferenceClasses,
-        key: String,
-        title: CharSequence,
-        icon: SettingsIcon?,
-        summary: CharSequence,
-        checked: Boolean,
-        onChanged: (Boolean) -> Unit,
-    ): Any =
-        classes.switchPreference.getConstructor(Context::class.java).newInstance(context).apply {
-            setPreferenceKey(key)
-            setPreferenceTitle(title)
-            setPreferenceIcon(context, classes.preference, icon)
-            setPreferenceSummary(summary)
-            setSwitchChecked(context, classes.switchPreference, checked)
-            setPreferenceChangeListener(classes.preference) { value ->
-                val enabled = value as? Boolean ?: return@setPreferenceChangeListener false
-                onChanged(enabled)
-                true
-            }
-        }
-
-    fun createPreferenceScreen(
-        fragment: Any,
-        context: Context,
-        key: String,
-        title: CharSequence,
-    ): Any? =
-        fragment.createPreferenceScreen(context)?.apply {
-            setPreferenceKey(key)
-            setPreferenceTitle(title)
-        }
-
     fun preferenceScreenOrNull(fragment: Any): Any? =
         fragment.readPreferenceScreenOrNull()
 
     fun contextOrNull(preferenceScreen: Any): Context? =
         preferenceScreen.readContextOrNull()
-
-    fun showPreferenceScreen(fragment: Any, screen: Any): Boolean =
-        fragment.switchPreferenceScreen(screen)
 
     fun addPreference(group: Any, preference: Any, preferenceClass: Class<*>): Boolean =
         group.appendPreference(preference, preferenceClass)
@@ -107,10 +67,6 @@ internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
             ?: return
         orderField.isAccessible = true
         orderField.setInt(preference, PREFERENCE_TOP_ORDER)
-    }
-
-    fun setSummary(preference: Any, summary: CharSequence) {
-        preference.setPreferenceSummary(summary)
     }
 
     private fun Any.setPreferenceIcon(
@@ -212,57 +168,6 @@ internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
         }.getOrNull()
     }
 
-    private fun Any.createPreferenceScreen(context: Context): Any? {
-        val manager = preferenceManagerOrNull() ?: return null
-        val method = manager.javaClass.methodsInHierarchy()
-            .firstOrNull {
-                it.parameterTypes.size == 1 &&
-                    it.parameterTypes[0].isAssignableFrom(Context::class.java) &&
-                    it.returnType.name == PREFERENCE_SCREEN_CLASS_NAME
-            } ?: return null
-
-        return runCatching {
-            method.isAccessible = true
-            method.invoke(manager, context)
-        }.onFailure { e ->
-            logW(TAG, "Unable to call host PreferenceScreen factory", e)
-        }.getOrNull()
-    }
-
-    private fun Any.preferenceManagerOrNull(): Any? =
-        javaClass.fieldsInHierarchy()
-            .filter { !Modifier.isStatic(it.modifiers) }
-            .firstNotNullOfOrNull { field ->
-                runCatching {
-                    field.isAccessible = true
-                    val value = field.get(this) ?: return@runCatching null
-                    value.takeIf { candidate ->
-                        candidate.javaClass.methodsInHierarchy().any { method ->
-                            method.parameterTypes.size == 1 &&
-                                method.parameterTypes[0].isAssignableFrom(Context::class.java) &&
-                                method.returnType.name == PREFERENCE_SCREEN_CLASS_NAME
-                        }
-                    }
-                }.getOrNull()
-            }
-
-    private fun Any.switchPreferenceScreen(screen: Any): Boolean {
-        val method = javaClass.methodsInHierarchy()
-            .firstOrNull {
-                it.returnType == java.lang.Void.TYPE &&
-                    it.parameterTypes.size == 1 &&
-                    it.parameterTypes[0].name == PREFERENCE_SCREEN_CLASS_NAME
-            } ?: return false
-
-        return runCatching {
-            method.isAccessible = true
-            method.invoke(this, screen)
-            true
-        }.onFailure { e ->
-            logW(TAG, "Unable to switch host PreferenceScreen", e)
-        }.getOrDefault(false)
-    }
-
     private fun Any.readContextOrNull(): Context? =
         javaClass.fieldsInHierarchy()
             .filter { !Modifier.isStatic(it.modifiers) && Context::class.java.isAssignableFrom(it.type) }
@@ -310,42 +215,6 @@ internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
         }
 
         setFirstEmptyCharSequenceField(summary)
-    }
-
-    private fun Any.setPreferenceChangeListener(
-        preferenceClass: Class<*>,
-        onChange: (Any?) -> Boolean,
-    ) {
-        val listenerField = javaClass.fieldsInHierarchy()
-            .filter { !Modifier.isStatic(it.modifiers) && it.type.isInterface }
-            .firstOrNull { field ->
-                field.type.methods.any { method ->
-                    method.returnType == java.lang.Boolean.TYPE &&
-                        method.parameterTypes.size == 2 &&
-                        method.parameterTypes[0].isAssignableFrom(preferenceClass) &&
-                        method.parameterTypes[1] == Any::class.java
-                }
-            } ?: return
-
-        val listener = Proxy.newProxyInstance(
-            listenerField.type.classLoader,
-            arrayOf(listenerField.type),
-        ) { proxy, method, args ->
-            when {
-                method.name == "toString" && method.parameterCount == 0 ->
-                    "PolyglotYTPreferenceChangeListener"
-                method.name == "hashCode" && method.parameterCount == 0 ->
-                    System.identityHashCode(proxy)
-                method.name == "equals" && method.parameterCount == 1 ->
-                    proxy === args?.firstOrNull()
-                method.returnType == java.lang.Boolean.TYPE && method.parameterTypes.size == 2 ->
-                    onChange(args?.getOrNull(1))
-                else -> defaultReturnValue(method.returnType)
-            }
-        }
-
-        listenerField.isAccessible = true
-        listenerField.set(this, listener)
     }
 
     private fun Any.setFirstStringField(value: String) {
@@ -439,74 +308,6 @@ internal class HostPreferenceAdapter(private val methods: PreferenceMethods) {
             }
     }
 
-    private fun Any.setSwitchChecked(
-        context: Context,
-        switchPreferenceClass: Class<*>,
-        checked: Boolean,
-    ) {
-        val setter = switchCheckedSetters[switchPreferenceClass] ?: switchPreferenceClass.findSwitchCheckedSetter(context)
-            ?.also { switchCheckedSetters[switchPreferenceClass] = it }
-        if (setter != null) {
-            runCatching {
-                setter.invoke(this, checked)
-                return
-            }.onFailure { e ->
-                logW(TAG, "Unable to call switch checked setter", e)
-            }
-        }
-
-        val checkedField = javaClass.fieldsInHierarchy()
-            .filter { !Modifier.isStatic(it.modifiers) && it.type == java.lang.Boolean.TYPE }
-            .firstOrNull() ?: return
-        checkedField.isAccessible = true
-        checkedField.setBoolean(this, checked)
-    }
-
-    private fun Class<*>.findSwitchCheckedSetter(context: Context): Method? {
-        val constructor = getConstructor(Context::class.java)
-        val candidates = methodsInHierarchy()
-            .filter {
-                !Modifier.isStatic(it.modifiers) &&
-                    it.returnType == java.lang.Void.TYPE &&
-                    it.parameterTypes.contentEquals(arrayOf(java.lang.Boolean.TYPE))
-            }
-            .toList()
-
-        for (method in candidates) {
-            val preference = constructor.newInstance(context)
-            val before = preference.booleanFieldValues()
-            val afterTrue = runCatching {
-                method.isAccessible = true
-                method.invoke(preference, true)
-                preference.booleanFieldValues()
-            }.getOrNull() ?: continue
-            val changedToTrue = before.filter { (field, value) ->
-                value == false && afterTrue[field] == true
-            }.keys
-            val changedToFalse = before.any { (field, value) ->
-                value == true && afterTrue[field] == false
-            }
-            if (changedToTrue.isEmpty() || changedToFalse) continue
-
-            val afterFalse = runCatching {
-                method.invoke(preference, false)
-                preference.booleanFieldValues()
-            }.getOrNull() ?: continue
-            if (changedToTrue.any { afterFalse[it] == false }) {
-                return method
-            }
-        }
-        return null
-    }
-
-    private fun Any.booleanFieldValues(): Map<Field, Boolean> =
-        javaClass.fieldsInHierarchy()
-            .filter { !Modifier.isStatic(it.modifiers) && it.type == java.lang.Boolean.TYPE }
-            .associateWith { field ->
-                field.isAccessible = true
-                field.getBoolean(this)
-            }
-
     private fun Any.appendPreference(entry: Any, preferenceClass: Class<*>): Boolean {
         val beforeChildren = preferenceChildren(preferenceClass).orEmpty()
         if (entry in beforeChildren) return true
@@ -576,5 +377,4 @@ internal data class HostPreferenceClasses(
     val classLoader: ClassLoader,
     val preference: Class<*>,
     val preferenceGroup: Class<*>,
-    val switchPreference: Class<*>,
 )

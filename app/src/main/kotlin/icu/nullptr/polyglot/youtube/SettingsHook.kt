@@ -15,13 +15,12 @@ object SettingsHook : BaseHook {
     override val name = "SettingsHook"
     override val totalHooks = 2
 
-    private lateinit var pageController: SettingsPageController
+    private var pageController: SettingsPageController? = null
 
     override fun install(dexkit: DexKitBridge): Int {
         val methods = dexkit.resolvePreferenceMethods()
 
-
-        val preferenceAdapter = HostPreferenceAdapter(dexkit.resolvePreferenceMethods())
+        val preferenceAdapter = HostPreferenceAdapter(methods)
         pageController = SettingsPageController(preferenceAdapter)
 
         var installed = 0
@@ -30,6 +29,13 @@ object SettingsHook : BaseHook {
 
         logI(name, "Installed $installed settings hook(s)")
         return installed
+    }
+
+    fun snapshotEntries(): ArrayList<Array<Any>> =
+        pageController?.snapshotEntries() ?: ArrayList()
+
+    fun restoreEntries(raw: Any?) {
+        pageController?.restoreEntries(raw)
     }
 
     private fun installPreferenceResourceHook(methods: PreferenceMethods): Boolean {
@@ -43,7 +49,7 @@ object SettingsHook : BaseHook {
             val result = chain.proceed()
             val fragment = chain.thisObject
             if (fragment != null && resourceId != null) {
-                pageController.injectEntry(fragment, resourceId)
+                pageController?.injectEntry(fragment, resourceId)
             }
             result
         }
@@ -60,7 +66,7 @@ object SettingsHook : BaseHook {
 
         hook(clickMethod) { chain ->
             val preference = chain.thisObject
-            if (preference != null && pageController.dispatchPreferenceClick(preference)) {
+            if (preference != null && pageController?.dispatchPreferenceClick(preference) == true) {
                 return@hook null
             }
             chain.proceed()

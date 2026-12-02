@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PolyglotYT"
+rootProject.name = "KTranslaterYT"
 include(":app")

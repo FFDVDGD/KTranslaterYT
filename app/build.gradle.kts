@@ -6,8 +6,9 @@ plugins {
 
 val localProperties = Properties().apply {
     rootProject.file("local.properties")
-        .inputStream()
-        .use { load(it) }
+        .takeIf { it.isFile }
+        ?.inputStream()
+        ?.use { load(it) }
 }
 
 fun localProperty(name: String): String? =
@@ -15,17 +16,32 @@ fun localProperty(name: String): String? =
 
 val hasSigningConfig = localProperty("androidStoreFile") != null
 
+val kissLatest = providers.gradleProperty("kissLatest").map(String::toBoolean).orElse(false)
+val buildKissAssets = tasks.register<Exec>("buildKissAssets") {
+    val adapter = rootProject.layout.projectDirectory.dir("kiss")
+    val latest = kissLatest.get()
+    inputs.dir(adapter)
+    inputs.property("latest", latest)
+    outputs.dir(layout.buildDirectory.dir("generated/kissAssets"))
+    outputs.upToDateWhen { !latest }
+    commandLine(listOf("node", adapter.file("build.mjs").asFile.absolutePath) + if (latest) listOf("--latest") else emptyList())
+}
+
+tasks.named("preBuild") { dependsOn(buildKissAssets) }
+
 android {
     namespace = "icu.nullptr.polyglot"
 
     defaultConfig {
-        applicationId = "icu.nullptr.polyglot"
-        versionCode = 3
-        versionName = "0.3.0"
+        applicationId = "io.github.ffdvdgd.ktranslateryt"
+        versionCode = 1
+        versionName = "0.1.0"
         minSdk = 28
         targetSdk = 37
         compileSdk = 37
     }
+
+    sourceSets.getByName("main").assets.directories.add("build/generated/kissAssets")
 
     buildFeatures {
         buildConfig = true
@@ -67,6 +83,6 @@ android {
 dependencies {
     compileOnly(libs.libxposed.api)
     implementation(libs.dexkit)
-    implementation(libs.gson)
-    implementation(libs.mmkv)
+    implementation(libs.okhttp)
+    implementation(libs.webkit)
 }

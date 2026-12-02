@@ -1,20 +1,18 @@
 package icu.nullptr.polyglot.youtube.settings
 
 import android.app.Activity
+import icu.nullptr.polyglot.BuildConfig
+import icu.nullptr.polyglot.kiss.KissOptions
 import icu.nullptr.polyglot.module
-import icu.nullptr.polyglot.util.hook
 import icu.nullptr.polyglot.util.logD
-import icu.nullptr.polyglot.util.logI
 import icu.nullptr.polyglot.util.logW
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 internal class SettingsPageController(
     private val adapter: HostPreferenceAdapter,
 ) {
-    private val nativePages = WeakHashMap<Any, NativeSettingsPage>()
-    private val clickHandlers = WeakHashMap<Any, () -> Boolean>()
-    private val activePagesByActivity = WeakHashMap<Activity, NativeSettingsPage>()
-    private val hookedBackActivityClasses = mutableSetOf<Class<*>>()
+    private val kissEntries = WeakHashMap<Any, WeakReference<Activity>>()
 
     fun injectEntry(fragment: Any, resourceId: Int) {
         val rootScreen = adapter.preferenceScreenOrNull(fragment) ?: return
@@ -25,45 +23,27 @@ internal class SettingsPageController(
         runCatching {
             val classLoader = rootScreen.javaClass.classLoader ?: module.hostClassLoader
             val classes = adapter.classesFor(classLoader)
-            val activity = context.activityOrNull()
-            activity?.let { detachActivePageForHostRoot(it, resourceEntryName) }
-
-            fun createPage(): NativeSettingsPage =
-                NativeSettingsPage(
-                    fragment = fragment,
-                    rootScreen = rootScreen,
-                    context = context,
-                    classes = classes,
-                    adapter = adapter,
-                    controller = this,
-                    activity = activity,
-                )
-
-            val existingEntry = adapter.findPreferenceWithKey(rootScreen, ENTRY_KEY, classes)
+            val activity = context.activityOrNull() ?: return
+            val existingEntry = adapter.findPreferenceWithKey(rootScreen, KISS_ENTRY_KEY, classes)
             if (existingEntry != null) {
-                nativePages[existingEntry] = createPage()
-                activity?.let { installBackHookForActivity(it) }
-                logI(TAG, "Rebound native settings entry in $resourceEntryName")
+                kissEntries[existingEntry] = WeakReference(activity)
                 return
             }
 
             val entry = adapter.createPreference(
                 context = context,
                 classes = classes,
-                key = ENTRY_KEY,
-                title = ENTRY_TITLE,
+                key = KISS_ENTRY_KEY,
+                title = "KISS Translator",
                 summary = null,
                 icon = SettingsIcon.Entry,
                 useIconLayout = true,
             )
             adapter.prepareOrderForTop(entry, context, classes.preference)
 
-            val page = createPage()
-            activity?.let { installBackHookForActivity(it) }
-
             if (adapter.addPreference(rootScreen, entry, classes.preference)) {
-                nativePages[entry] = page
-                logD(TAG, "Injected native settings entry into $resourceEntryName")
+                kissEntries[entry] = WeakReference(activity)
+                logD(TAG, "Injected KISS settings entry into $resourceEntryName")
             } else {
                 logW(TAG, "Unable to add native settings entry into $resourceEntryName")
             }
@@ -72,104 +52,35 @@ internal class SettingsPageController(
         }
     }
 
-    private fun detachActivePageForHostRoot(activity: Activity, resourceEntryName: String) {
-        val page = activePagesByActivity[activity] ?: return
-        page.detachFromHostRoot()
-        logD(TAG, "Detached native settings page after host root reload in $resourceEntryName")
-    }
-
     fun dispatchPreferenceClick(preference: Any): Boolean {
-        clickHandlers[preference]?.let { handler ->
-            return handler()
-        }
-
-        nativePages[preference]?.let { page ->
-            page.open()
-            return true
-        }
-
-        return false
+        val activity = kissEntries[preference]?.get() ?: return false
+        KissOptions.show(activity)
+        return true
     }
 
-    fun registerClickHandler(preference: Any, handler: () -> Boolean) {
-        clickHandlers[preference] = handler
-    }
-
-    fun activate(activity: Activity, page: NativeSettingsPage) {
-        activePagesByActivity[activity] = page
-    }
-
-    fun deactivate(activity: Activity) {
-        activePagesByActivity.remove(activity)
-    }
-
-    private fun installBackHookForActivity(activity: Activity) {
-        val activityClass = activity.javaClass
-        synchronized(hookedBackActivityClasses) {
-            if (!hookedBackActivityClasses.add(activityClass)) {
-                return
+    fun snapshotEntries(): ArrayList<Array<Any>> {
+        val out = ArrayList<Array<Any>>()
+        for ((pref, activityRef) in kissEntries) {
+            if (activityRef.get() != null) {
+                out.add(arrayOf(WeakReference(pref), activityRef))
             }
         }
-
-        hookActivityBackMethod(activityClass)
-        hookActivityFinishMethod(activityClass)
+        return out
     }
 
-    private fun hookActivityBackMethod(activityClass: Class<*>) {
-        val method = activityClass.methodsInHierarchy()
-            .firstOrNull {
-                it.name == "onBackPressed" &&
-                    it.parameterCount == 0 &&
-                    it.returnType == Void.TYPE
-            } ?: run {
-            logW(TAG, "Unable to find settings activity back method")
-            return
+    fun restoreEntries(raw: Any?) {
+        val items = raw as? List<*> ?: return
+        for (item in items) {
+            val pair = item as? Array<*> ?: continue
+            if (pair.size < 2) continue
+            val pref = (pair[0] as? WeakReference<*>)?.get() ?: continue
+            val activity = (pair[1] as? WeakReference<*>)?.get() as? Activity ?: continue
+            kissEntries[pref] = WeakReference(activity)
         }
-
-        method.isAccessible = true
-        hook(method) { chain ->
-            val handled = (chain.thisObject as? Activity)
-                ?.let { handleActivityBack(it, "back") }
-                ?: false
-            if (handled) return@hook null
-            chain.proceed()
-        }
-
-        logD(TAG, "Hooked settings activity back method: ${method.shortName()}")
-    }
-
-    private fun hookActivityFinishMethod(activityClass: Class<*>) {
-        val method = activityClass.methodsInHierarchy()
-            .firstOrNull {
-                it.name == "finish" &&
-                    it.parameterCount == 0 &&
-                    it.returnType == Void.TYPE
-            } ?: run {
-            logW(TAG, "Unable to find settings activity finish method")
-            return
-        }
-
-        method.isAccessible = true
-        hook(method) { chain ->
-            val handled = (chain.thisObject as? Activity)
-                ?.let { handleActivityBack(it, "toolbar back") }
-                ?: false
-            if (handled) return@hook null
-            chain.proceed()
-        }
-
-        logD(TAG, "Hooked settings activity finish method: ${method.shortName()}")
-    }
-
-    private fun handleActivityBack(activity: Activity, source: String): Boolean {
-        val page = activePagesByActivity[activity] ?: return false
-        if (!page.navigateBack()) return false
-
-        logI(TAG, "Handled PolyglotYT native settings $source")
-        return true
     }
 
     private companion object {
         const val TAG = "SettingsPageController"
+        const val KISS_ENTRY_KEY = "${BuildConfig.APPLICATION_ID}.settings"
     }
 }
